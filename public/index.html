@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Медиа и файловый шлюз</title>
+</head>
+<body>
+  <h1>Медиа и файловый шлюз</h1>
+
+  <section>
+    <h2>Плеер</h2>
+    <select id="media-select"></select>
+    <p id="media-empty" hidden>В папке media/ нет файлов.</p>
+    <div id="player"></div>
+  </section>
+
+  <section>
+    <h2>Архиватор</h2>
+    <form method="GET" action="/api/archive" id="archive-form">
+      <div id="file-list"></div>
+      <p id="files-empty" hidden>В папке files/ нет файлов.</p>
+      <button type="submit">Скачать ZIP</button>
+    </form>
+  </section>
+
+  <script>
+    function formatSize(bytes) {
+      if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' КБ';
+      return (bytes / 1024 / 1024).toFixed(2) + ' МБ';
+    }
+
+    async function loadMedia() {
+      const items = await (await fetch('/api/media')).json();
+      const select = document.getElementById('media-select');
+      document.getElementById('media-empty').hidden = items.length > 0;
+      select.innerHTML = '';
+      for (const item of items) {
+        const option = document.createElement('option');
+        option.value = item.name;
+        option.textContent = `${item.name} (${formatSize(item.size)})`;
+        select.appendChild(option);
+      }
+      select.onchange = () => play(select.value);
+      if (items.length) play(items[0].name);
+    }
+
+    function play(name) {
+      const isAudio = /\.(mp3|ogg|wav|m4a)$/i.test(name);
+      const el = document.createElement(isAudio ? 'audio' : 'video');
+      el.controls = true;
+      if (!isAudio) el.width = 640;
+      el.src = '/api/stream/' + encodeURIComponent(name);
+      const player = document.getElementById('player');
+      player.innerHTML = '';
+      player.appendChild(el);
+    }
+
+    async function loadFiles() {
+      const items = await (await fetch('/api/files')).json();
+      const box = document.getElementById('file-list');
+      document.getElementById('files-empty').hidden = items.length > 0;
+      box.innerHTML = '';
+      for (const item of items) {
+        const label = document.createElement('label');
+        label.style.display = 'block';
+        const input = document.createElement('input');
+        input.type = 'checkbox';
+        input.name = 'files';
+        input.value = item.name;
+        label.append(input, ` ${item.name} (${formatSize(item.size)})`);
+        box.appendChild(label);
+      }
+    }
+
+    document.getElementById('archive-form').addEventListener('submit', (e) => {
+      if (!document.querySelector('#file-list input:checked')) {
+        e.preventDefault();
+        alert('Отметьте хотя бы один файл');
+      }
+    });
+
+    loadMedia();
+    loadFiles();
+  </script>
+</body>
+</html>
